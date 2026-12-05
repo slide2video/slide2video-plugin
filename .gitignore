@@ -7,3 +7,5 @@ __pycache__/
 *.env
 slide2video/**/build/
 .private-terms.txt
+# local plans and specs (superpowers): never published
+docs/superpowers/
