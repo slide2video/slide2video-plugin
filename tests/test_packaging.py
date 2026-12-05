@@ -37,7 +37,7 @@ def test_no_private_paths_in_plugin():
     for f in PLUGIN.rglob("*"):
         if f.is_file() and f.suffix in {".py", ".md", ".js", ".json"}:
             text = f.read_text(encoding="utf-8")
-            if re.search(r"/Users/|/private/tmp|dotfiles|marine-biology|maintainer-handle@|collage-studio", text):
+            if re.search(r"/Users/|/private/tmp|dotfiles|marine-biology|@(?:gmail|icloud|me|outlook|hotmail|yahoo)\.com|collage-studio", text):
                 leaks.append(str(f.relative_to(REPO)))
     assert leaks == []
 

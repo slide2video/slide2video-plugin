@@ -433,7 +433,7 @@ def test_a_list_of_moods_is_picked_by_the_title(page):
 
 
 def test_a_list_picks_cinematic_only_with_a_photo_and_split_only_without(page):
-    """Daniel's rule (2026-11-10): from a list, cinematic needs a photo and split must not have one. A single mood is
+    """The maintainer's rule (2026-11-10): from a list, cinematic needs a photo and split must not have one. A single mood is
     still drawn as asked, so chapters that name one keep rendering as before."""
     for i in range(8):
         title = f"Seven days on the coast {i}"

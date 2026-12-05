@@ -20,7 +20,7 @@ jobs:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     # A green run takes about 10 minutes. Without a limit, a hung test held both machines for GitHub's 6-hour maximum
-    # (October 2026, lesson-videos 0.7.0 to 1.0.1, in slide2video/plugins).
+    # (October 2026, lesson-videos 0.7.0 to 1.0.1, in the former lesson-videos repo).
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
