@@ -312,8 +312,8 @@ def test_claude_command_limits_tools(monkeypatch):
 def test_read_rule_uses_claude_codes_posix_form():
     from pathlib import PurePosixPath, PureWindowsPath
     assert worker.read_rule(PurePosixPath("/Users/t/.claude/plugins/lv")) == "Read(//Users/t/.claude/plugins/lv/**)"
-    assert (worker.read_rule(PureWindowsPath(r"C:\Users\slide2video\.claude\plugins\lv"))
-            == "Read(//c/Users/slide2video/.claude/plugins/lv/**)")
+    assert (worker.read_rule(PureWindowsPath(r"C:\Users\Ana Silva\.claude\plugins\lv"))
+            == "Read(//c/Users/Ana Silva/.claude/plugins/lv/**)")
     assert (worker.read_rule(PurePosixPath("/opt/lv/styles/school/guide.md"), tree=False)
             == "Read(//opt/lv/styles/school/guide.md)")
     assert (worker.read_rule(PureWindowsPath(r"C:\Plugins\lv\styles\school\guide.md"), tree=False)
