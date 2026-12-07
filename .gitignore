@@ -9,3 +9,8 @@ slide2video/**/build/
 .private-terms.txt
 # local plans and specs (superpowers): never published
 docs/superpowers/
+
+# Workspace baseline (repo hygiene, 2026-12-06)
+.env.local
+.env.*.local
+.claude/settings.local.json
