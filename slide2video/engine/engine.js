@@ -48,7 +48,7 @@
     const chars = Array.from(String(str));
     for (let i = 0; i < chars.length; i++) {
       const ch = chars[i];
-      if (ch === '\\' && chars[i + 1] === '*') { buf += '*'; i++; }
+      if (ch === '\\' && (chars[i + 1] === '*' || chars[i + 1] === '_')) { buf += chars[i + 1]; i++; }   // \* and \_: literal
       else if (ch === '*' || ch === '_') { if (buf) out.push({ s: buf, acc, bold }); buf = ''; if (ch === '*') acc = !acc; else bold = !bold; }
       else buf += ch;
     }
@@ -820,7 +820,7 @@
   // ---- the newer moods: each is a style (where the text sits and its colours, as introStyle gives) and a backdrop
   // drawn under the logo and text, some also with an overlay drawn over them. Their decoration keeps right of the text
   // (x >= 1180) or stays faint behind it, so `on`, the colours the text is checked against, is what it really sits on.
-  const plain = s => parseRich(s).map(r => r.s).join('');   // the text without its markup, \* kept as *
+  const plain = s => parseRich(s).map(r => r.s).join('');   // the text without its markup, \* and \_ kept as * and _
   const darkOf = (c, k) => readable(mixHex(c, BLACK, k), WHITE, 7);   // the deck's colour, dark enough for white text
   const paintAll = (ctx, p) => { ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); };
   function lin(ctx, x0, y0, x1, y1, stops) { const gr = ctx.createLinearGradient(x0, y0, x1, y1); for (const [k, c] of stops) gr.addColorStop(k, c); return gr; }

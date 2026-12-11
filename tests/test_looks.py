@@ -124,9 +124,10 @@ def test_unthemed_chapters_draw_the_same_pixels_as_2_5_3(browser_ok):
     assert not diff, f"unthemed frames differ from 2.5.3 at {diff}"
 
 
-def test_text_without_an_escaped_asterisk_draws_the_same_pixels_as_2_5_3(browser_ok):
-    """`\\*` (a literal asterisk) is new; every other backslash, `*` and `_` must draw exactly as before."""
-    texts = ["Plain words", "*accent* and _bold_ and *_both_*", "D* maximizes VL", "C:\\temp", "a\\_b_ c", "end\\",
+def test_text_without_an_escape_draws_the_same_pixels_as_2_5_3(browser_ok):
+    """`\\*` and `\\_` (a literal asterisk and underscore) are new; every other backslash, `*` and `_` must draw exactly
+    as before."""
+    texts = ["Plain words", "*accent* and _bold_ and *_both_*", "D* maximizes VL", "C:\\temp", "a\\-b_ c", "end\\",
              "\\\\ two", "unclosed *accent", "x * y _ z", "*Evaporation* = *liquid → gas*"]
     script = """(texts) => texts.map(s => {
         const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 300; const g = cv.getContext('2d');

@@ -551,8 +551,15 @@ def test_wrapping_keeps_an_escaped_asterisk_with_its_word(browser_ok):
 
 
 def test_a_backslash_before_anything_else_is_drawn_as_before(browser_ok):
-    js = r"Engine.text(g, 'C:\\temp a\\_b_ end\\', 100, 100, { color: '#000000' });"
-    assert [s for s, _ in _fills(js)] == ["C:\\temp", " ", "a\\", "b", " ", "end\\"]
+    js = r"Engine.text(g, 'C:\\temp a\\-b end\\', 100, 100, { color: '#000000' });"
+    assert [s for s, _ in _fills(js)] == ["C:\\temp", " ", "a\\-b", " ", "end\\"]
+
+
+def test_an_escaped_underscore_draws_a_literal_one_and_bold_still_works(browser_ok):
+    draws = _draws(r"Engine.text(g, 'r\\_D and _bold_ x', 100, 100, { color: '#000000' });")[0]
+    texts = [(d["s"], d["font"].startswith(("bold", "700"))) for d in draws if d["kind"] == "fillText"]
+    assert texts == [("r_D", False), (" ", False), ("and", False), (" ", False), ("bold", True), (" ", False),
+                     ("x", False)]
 
 
 def test_an_intro_title_marquee_shows_an_escaped_asterisk(browser_ok):
@@ -565,5 +572,5 @@ def test_an_intro_title_marquee_shows_an_escaped_asterisk(browser_ok):
 def test_guide_documents_the_escaped_asterisk():
     guide = (PLUGIN / "skills/make/references/guide.md").read_text(encoding="utf-8")
     line = next(l for l in guide.splitlines() if l.startswith("- `text(g, str"))
-    assert r"`\*`" in line and r"`'D\\*'`" in line
+    assert r"`\*`" in line and r"`'D\\*'`" in line and r"`\_`" in line
     assert "look-alike" in guide and "U+2217" in guide
