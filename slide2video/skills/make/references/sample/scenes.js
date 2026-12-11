@@ -54,7 +54,7 @@ scene('precipitation', (g, t, s) => {
 
 scene('tq', (g, t, s) => quizQ(g, t, s, { badge: "YOUR TEACHER'S QUESTION", numbered: true, q: 'Review', choices: ['Name the three main steps of the water cycle.', 'Which step turns liquid into gas?', 'Are clouds made of gas or liquid?'], emoji: '📝' }), { dark: true, sfx: [[0.1, 'pluck1', -10]] });
 scene('q1', (g, t, s) => quizQ(g, t, s, { n: 1, badge: "EXTRA QUESTION", q: 'A puddle *disappears* on a sunny afternoon. Which step?', choices: ['Evaporation', 'Condensation', 'Precipitation'], emoji: '☀️' }), { dark: true, sfx: [[0.1, 'pluck2', -10]] });
-scene('a1', (g, t, s) => quizA(g, t, s, { answer: 'Evaporation', why: 'The sun turned the *liquid* into *water vapor*.' }), { dark: true, sfx: [[0.1, 'sparkle1', -12]] });
+scene('a1', (g, t, s) => quizA(g, t, s, { choice: 'A', answer: 'Evaporation', why: 'The sun turned the *liquid* into *water vapor*.' }), { dark: true, sfx: [[0.1, 'sparkle1', -12]] });
 
 scene('outro', (g, t, s) => recap(g, t, s, [
   '*Evaporation:* liquid → gas (the sun heats water)',
