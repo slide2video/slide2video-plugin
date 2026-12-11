@@ -43,17 +43,26 @@ def test_the_section_ends_at_the_next_heading_and_any_level_counts():
     assert pronounce.entries(plan) == [("levered", "LEV-erd")]
 
 
-def test_an_entry_with_an_empty_side_is_refused():
-    with pytest.raises(UserError, match="Pronunciation"):
-        pronounce.entries("## Pronunciation\n- levered →\n")
-    with pytest.raises(UserError, match="Pronunciation"):
-        pronounce.entries("## Pronunciation\n-  -> LEV-erd\n")
+def test_an_entry_with_an_empty_side_is_skipped_with_a_note():
+    notes = []
+    assert pronounce.entries("## Pronunciation\n- levered →\n- beta → BAY-tuh\n", notes.append) == [("beta", "BAY-tuh")]
+    assert pronounce.entries("## Pronunciation\n-  -> LEV-erd\n", notes.append) == []
+    assert len(notes) == 2 and all("Pronunciation" in n and "skipped" in n for n in notes)
 
 
-def test_two_respellings_of_one_word_are_refused():
-    with pytest.raises(UserError, match="(?i)levered.*two respellings"):
-        pronounce.entries("## Pronunciation\n- levered → LEV-erd\n- Levered → leverd\n")
-    assert pronounce.entries("## Pronunciation\n- levered → LEV-erd\n- levered → LEV-erd\n") == [("levered", "LEV-erd")]
+def test_a_second_respelling_of_one_word_is_skipped_with_a_note():
+    notes = []
+    assert pronounce.entries("## Pronunciation\n- levered → LEV-erd\n- Levered → leverd\n", notes.append) == \
+        [("levered", "LEV-erd")]
+    assert len(notes) == 1 and "levered" in notes[0].lower() and "leverd" in notes[0]
+    notes.clear()
+    assert pronounce.entries("## Pronunciation\n- levered → LEV-erd\n- levered → LEV-erd\n", notes.append) == \
+        [("levered", "LEV-erd")]
+    assert notes == []
+
+
+def test_entries_without_a_listener_still_skip_quietly():
+    assert pronounce.entries("## Pronunciation\n- levered →\n- beta → BAY-tuh\n") == [("beta", "BAY-tuh")]
 
 
 # ---- the spoken text -----------------------------------------------------------------------------------------------
@@ -240,14 +249,15 @@ def test_elevenlabs_gets_only_the_text_changed(make_chapter, eleven):
     assert [w["w"] for w in T["scenes"][0]["words"]] == ["A", "levered", "firm."]
 
 
-def test_a_broken_list_stops_narrate_before_any_voice(make_chapter, monkeypatch):
+def test_a_broken_line_is_skipped_and_narrate_says_so(make_chapter, monkeypatch, capsys):
     calls = []
     monkeypatch.setitem(voices.SPEAKERS, "edge", _fake_free_voice(calls))
-    ch = make_chapter([{"id": "a", "say": "A levered firm."}])
-    _plan(ch, "## Pronunciation\n- levered →\n")
-    with pytest.raises(UserError, match="Pronunciation"):
-        narrate.narrate(ch)   # not "captions only" in its place: no voice was the problem
-    assert calls == [] and not (ch / "build/timing.js").exists()
+    ch = make_chapter([{"id": "a", "say": "A levered firm with a high beta."}])
+    _plan(ch, "## Pronunciation\n- levered →\n- beta → BAY-tuh\n")
+    narrate.narrate(ch)   # the rest of the list still applies; the broken line is the teacher's to fix later
+    assert [c for c in calls if "BAY-tuh" in c] and not [c for c in calls if "LEV" in c]
+    out = capsys.readouterr().out
+    assert "note:" in out and "Pronunciation" in out and "skipped" in out
 
 
 def test_the_make_skill_asks_for_the_list_in_a_form_narrate_reads():
@@ -293,3 +303,68 @@ def test_a_dash_the_voice_skipped_at_the_end_still_maps():
     words = r.written_words([{"w": "A", "s": 0, "e": .1}, {"w": "LEV-erd", "s": .2, "e": .5}, {"w": "firm", "s": .6, "e": .8}])
     assert [w["w"] for w in words] == ["A", "levered", "firm", "—"]
     assert words[1] == {"w": "levered", "s": 0.2, "e": 0.5} and words[3]["s"] == words[3]["e"] == 0.8
+
+
+# ---- LV pronounce: which scenes a change to the list records again --------------------------------------------------
+
+def _lesson(make_chapter):
+    ch1 = make_chapter([{"id": "a", "say": "A levered firm."}, {"id": "b", "say": "No debt here."},
+                        {"id": "c", "say": "Levered beta is higher."}], name="ch1")
+    make_chapter([{"id": "a", "say": "Beta again."}], name="ch2")
+    return ch1.parent
+
+
+def test_a_new_entry_names_the_scenes_it_records_again(make_chapter):
+    work = _lesson(make_chapter)
+    write_text(work / "plan.md", "## Pronunciation\n- beta → BAY-tuh\n")
+    got = pronounce.affected(work, "levered → LEV-erd")
+    assert [(ch, sid) for ch, sid, _ in got] == [("ch1", "a"), ("ch1", "c")]
+    assert [n for *_, n in got] == [len("A LEV-erd firm."), len("LEV-erd BAY-tuh is higher.")]
+
+
+def test_a_changed_entry_counts_only_where_its_word_is(make_chapter):
+    work = _lesson(make_chapter)
+    write_text(work / "plan.md", "## Pronunciation\n- beta → BAY-tuh\n- levered → leverd\n")
+    assert [(ch, sid) for ch, sid, _ in pronounce.affected(work, "beta -> BEE-tuh")] == [("ch1", "c"), ("ch2", "a")]
+
+
+def test_the_same_entry_again_records_nothing(make_chapter):
+    work = _lesson(make_chapter)
+    write_text(work / "plan.md", "## Pronunciation\n- levered → LEV-erd\n")
+    assert pronounce.affected(work, "Levered → LEV-erd") == []
+
+
+def test_without_an_entry_it_lists_every_scene_the_list_changes(make_chapter):
+    work = _lesson(make_chapter)
+    write_text(work / "plan.md", "## Pronunciation\n- beta → BAY-tuh\n")
+    assert [(ch, sid) for ch, sid, _ in pronounce.affected(work)] == [("ch1", "c"), ("ch2", "a")]
+
+
+def test_an_entry_that_isnt_one_is_refused(make_chapter):
+    with pytest.raises(UserError, match="word → respelling"):
+        pronounce.affected(_lesson(make_chapter), "levered")
+
+
+def test_lv_pronounce_prints_scenes_and_characters_and_changes_nothing(make_chapter, capsys):
+    from lv import cli
+    work = _lesson(make_chapter)
+    plan = "## Pronunciation\n- beta → BAY-tuh\n"
+    write_text(work / "plan.md", plan)
+    before = sorted(p.name for p in work.rglob("*"))
+    assert cli.main(["pronounce", str(work), "levered → LEV-erd"]) == 0
+    out = capsys.readouterr().out
+    assert "ch1: 2 scenes (a, c)" in out and f"{len('A LEV-erd firm.') + len('LEV-erd BAY-tuh is higher.')} characters" in out
+    assert (work / "plan.md").read_text(encoding="utf-8") == plan and sorted(p.name for p in work.rglob("*")) == before
+    assert cli.main(["pronounce", str(work), "zebra → ZEE-bruh"]) == 0
+    assert "no scene" in capsys.readouterr().out.lower()
+
+
+def test_the_make_skill_turns_feedback_about_a_word_into_an_entry():
+    from conftest import PLUGIN
+    skill = (PLUGIN / "skills/make/SKILL.md").read_text(encoding="utf-8")
+    row = next(line for line in skill.splitlines() if line.startswith("| `feedback` |"))
+    assert "Pronunciation" in row
+    build = (PLUGIN / "skills/make/references/build-steps.md").read_text(encoding="utf-8")
+    fix = build.split("### A word the voice says wrong", 1)[1].split("\n## ", 1)[0]
+    for must in ("`LV pronounce", "never", "`say`", "plan.md", "offer"):
+        assert must in fix, must

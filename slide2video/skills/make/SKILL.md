@@ -110,7 +110,7 @@ What to do for each `turn.kind`, and which card ends it:
 | `answer` | As the `answer` row of **Site mode: the `start` and `answer` turns** in `plan-steps.md` says. | As that row says. |
 | `change` | Revise `plan.md` from `feedback`, re-run `estimate` (with `--json`, as in the `answer` row). | `"plan"` again, its `estimate` built as in the `answer` row. |
 | `approve` | Note the approval and date at the top of `plan.md`. Steps 5–6 (music and clips only as the approval rule above allows), then chapter 1 (step 6: `LV chapter`, then 6.1–6.7). | `"review"` for chapter 1. |
-| `feedback` | Read `review.md` for the chapter under review and its chapter file (`LV chapter "WORK" <N>` prints it). Apply `feedback` to that chapter (re-narrate only changed scenes), re-render it. | `"review"` for the same chapter. |
+| `feedback` | Read `review.md` for the chapter under review and its chapter file (`LV chapter "WORK" <N>` prints it). Apply `feedback` to that chapter (re-narrate only changed scenes), re-render it. A word the voice says wrong goes in `plan.md`'s Pronunciation section, never in `say` (step 6, **A word the voice says wrong**). | `"review"` for the same chapter. |
 | `continue` | Read `review.md` for the last chapter shown. Write the agreed style notes at the top of `plan.md` if not there yet. Make the next unfinished chapter after it (`LV status`). If none is left, step 8. | `"review"` for that chapter, or `"done"`. |
 
 Card formats (all start with `"contract": 2`, `"kind"` and a one-line `"message"` for the teacher):

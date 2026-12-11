@@ -117,7 +117,7 @@ def narrate(ch: Path, speak_fn=None, workers: int = config.NARRATION_WORKERS, ca
     p = paths.chapter(ch)
     spec = read_json(p.code / "script.json")
     check_slides(spec, ch)
-    listed = pronounce.for_lesson(p.code.parent)  # read once: a mistake in it is the teacher's to fix, not a voice's
+    listed = pronounce.for_lesson(p.code.parent, lambda m: print(f"note: {m}", flush=True))  # a broken line is skipped
     if speak_fn is not None:  # a single, caller-supplied voice (tests, tools)
         return _narrate(p, spec, "elevenlabs", speak_fn, workers, cached_only, deadline, listed)
     order = voices.chain(spec)

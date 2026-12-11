@@ -20,6 +20,16 @@ Follow the workflow in `guide.md` for chapter 1 in `WORK/ch1/`, starting with `L
 
 Then **stop**. Tell the teacher where the video is (the path `render` printed) and ask about tone, pace, reading level, voice and look. Apply their feedback to chapter 1 (re-narrating only changed scenes is cheap) before moving on, and write the agreed style notes at the top of `plan.md` so later chapters (and later sessions) follow them.
 
+### A word the voice says wrong
+
+Feedback that a word sounds wrong ("levered sounds off", "say WACC as wack") is a pronunciation fix, not a script change: never respell the word in `say`.
+1. Pick the respelling: the teacher's own if they gave one, else syllables split by hyphens with capitals on the stressed one (`LEV-erd`). If the teacher points at a word without naming it ("the word on slide 4"), choose the one word that fits and name it.
+2. Run `LV pronounce "WORK" "<word> → <respelling>"` before changing anything: it prints the scenes the change records again, per chapter, and their characters.
+3. Add or replace the word's line in `plan.md`'s `## Pronunciation` section (add the section if it's missing).
+4. In chat, say it in one line and go ahead unless the teacher objects, e.g. `"levered" will be said as LEV-erd: 2 scenes of chapter 1 recorded again (about 120 characters).` In site mode, don't ask: say it in the review card's message.
+5. `LV narrate` and `LV render` the chapter under review; only the scenes with the word are recorded again. Chapters not made yet follow the list by themselves. Finished chapters with the word keep their old takes: in chat, name them and offer to redo them; in site mode, name them in the card's message and leave them as they are.
+6. If it still sounds wrong, try another respelling; after two tries, offer to reword the sentence instead.
+
 ## 7. Remaining chapters
 
 Default: one chapter at a time, same steps as 6 (`LV chapter "WORK" <N>`, then 6.1–6.7), checking in briefly after each. If the teacher asks for speed, you may hand chapters to parallel helper agents; give each the exact **LV** command line (with the real plugin path, since helpers don't get it substituted), the paths to `guide.md` and the style's guide, the chapter file and contact sheets `LV chapter "WORK" <N>` printed for it, `plan.md` (with the style notes), its own `WORK/chN/` folder, and the finished `WORK/ch1/` as the reference. Tell the teacher this uses much more of their Claude plan.

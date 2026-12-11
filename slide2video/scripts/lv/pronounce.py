@@ -7,9 +7,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from .chapter import sections
-from .util import UserError, read_text
+from .util import read_text
 from .voices import _norm
 
 _TITLE = re.compile(r"^pronunciations?\b", re.I)
@@ -19,9 +20,10 @@ _EDGES = "`*_\"“” \t"
 _NOTE = re.compile(r"\s*\([^()]*\)\s*$")   # "wack (rhymes with track)": the bracketed note isn't spoken
 
 
-def entries(plan: str) -> list[tuple[str, str]]:
+def entries(plan: str, note: Callable[[str], None] | None = None) -> list[tuple[str, str]]:
     """The (written, spoken) pairs of every Pronunciation section in a plan, in order. Lines without an arrow are
-    the teacher's notes and are skipped."""
+    the teacher's notes and are skipped. A line missing a side, or a second respelling of a word already listed, is
+    skipped too (the rest of the list still applies) and told to `note`."""
     out: dict[str, tuple[str, str]] = {}
     for head, _, lines in sections(plan):
         if head is None or not _TITLE.match(head.strip(_EDGES)):
@@ -32,20 +34,24 @@ def entries(plan: str) -> list[tuple[str, str]]:
             left, right = _ARROW.split(_BULLET.sub("", line), maxsplit=1)
             written, spoken = left.strip(_EDGES), _NOTE.sub("", right).strip(_EDGES)
             if not written or not spoken:
-                raise UserError(f"plan.md's Pronunciation section has a line without a word or its respelling: "
-                                f"`{line.strip()}`. Write it as `word → respelling`, then run narrate again.")
+                if note:
+                    note(f"plan.md's Pronunciation section has a line without a word or its respelling, skipped: "
+                         f"`{line.strip()}`. Write it as `word → respelling`.")
+                continue
             key = " ".join(written.lower().split())
             if key in out and out[key][1] != spoken:
-                raise UserError(f'plan.md\'s Pronunciation section gives "{written}" two respellings '
-                                f'("{out[key][1]}" and "{spoken}"). Keep one, then run narrate again.')
+                if note:
+                    note(f'plan.md\'s Pronunciation section gives "{written}" a second respelling, skipped: '
+                         f'"{spoken}" (the voice says "{out[key][1]}"). Keep one.')
+                continue
             out.setdefault(key, (written, spoken))
     return list(out.values())
 
 
-def for_lesson(code: Path) -> list[tuple[str, str]]:
+def for_lesson(code: Path, note: Callable[[str], None] | None = None) -> list[tuple[str, str]]:
     """The list in the lesson's plan.md (`code` is the lesson's text folder); none when it has no plan.md."""
     f = Path(code) / "plan.md"
-    return entries(read_text(f)) if f.is_file() else []
+    return entries(read_text(f), note) if f.is_file() else []
 
 
 @dataclass(frozen=True)
@@ -141,3 +147,45 @@ def respell(say: str, items: list[tuple[str, str]]) -> Respelling:
         groups.append((written, tuple(swap(toks[i][0], toks[hi][1]).split()) if i in runs else written))
         i = hi + 1
     return Respelling(say, swap(0, len(say)), tuple(groups))
+
+
+def affected(work: Path, entry: str | None = None) -> list[tuple[str, str, int]]:
+    """(chapter, scene, characters spoken) of every scene whose spoken text the list changes: with `entry`
+    (`word → respelling`), the scenes that adding or replacing it would record again; without one, every scene the
+    lesson's current list respells. Reads only; changes nothing."""
+    from . import paths, status
+    from .util import UserError, read_json
+    now = for_lesson(paths.lesson(work).code)
+    new = now
+    if entry is not None:
+        given = entries("## Pronunciation\n" + entry)
+        if len(given) != 1:
+            raise UserError(f"`{entry}` isn't an entry: write it as `word → respelling`.")
+        word = " ".join(given[0][0].lower().split())
+        new = [e for e in now if " ".join(e[0].lower().split()) != word] + given
+    out = []
+    for ch in status.chapters(work):
+        for sc in read_json(ch / "script.json").get("scenes", []):
+            say = sc.get("say", "").strip()
+            if not say:
+                continue
+            after = respell(say, new).spoken
+            if after != (respell(say, now).spoken if entry is not None else say):
+                out.append((ch.name, sc["id"], len(after)))
+    return out
+
+
+def report(work: Path, entry: str | None = None) -> str:
+    """`LV pronounce`'s answer: per chapter, the scenes recorded again and their characters."""
+    found = affected(work, entry)
+    if not found:
+        return "No scene changes: nothing would be recorded again."
+    lines, by = [], {}
+    for ch, sid, n in found:
+        by.setdefault(ch, []).append((sid, n))
+    for ch, scenes in by.items():
+        lines.append(f"{ch}: {len(scenes)} scene{'s' if len(scenes) != 1 else ''} ({', '.join(s for s, _ in scenes)}), "
+                     f"{sum(n for _, n in scenes):,} characters")
+    lines.append(f"total: {len(found)} scene{'s' if len(found) != 1 else ''}, {sum(n for *_, n in found):,} characters"
+                 " (finished chapters keep their old takes until narrated again)")
+    return "\n".join(lines)
