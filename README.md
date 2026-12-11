@@ -85,6 +85,8 @@ slide2video.com is invite-only. [Connect a computer to slide2video.com](slide2vi
   get a video, with captions.
 - **ElevenLabs (optional)** for the most natural voice.
 - **Google Gemini (optional)** for background music and AI clips made from your photos.
+- **Words said your way.** The plan lists words a voice may get wrong and how to say them (`levered → LEV-erd`).
+  Edit that list in `plan.md` and every voice follows it; the captions keep each word as written.
 
 `/slide2video:setup` helps you choose a voice and, if you want them, create the keys. Keys are never shown in the
 chat. Costs, privacy and licence notes are in the [plugin README](slide2video/README.md).

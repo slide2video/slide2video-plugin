@@ -52,5 +52,5 @@ The deck's numbers are its facts. The video shows them clearly and beautifully; 
 - Before `stills`, check every chapter: find each number in its `script.json` and `scenes.js` in the deck's text, and for each deck chart and table the chapter covers, check that every one of its values is on screen. Fix any difference before going on.
 
 ## Narration style
-- Text-to-speech friendly: spell symbols as spoken ("C O two" or "carbon dioxide", "ten point three percent", "three hundred milliliters"); no abbreviations like "e.g."; no emoji in `say`. Captions show the `say` text, so keep it clean.
+- Text-to-speech friendly: spell symbols as spoken ("C O two" or "carbon dioxide", "ten point three percent", "three hundred milliliters"); no abbreviations like "e.g."; no emoji in `say`. Captions show the `say` text, so keep it clean. Never respell a word in `say`: respellings go only in `plan.md`'s **Pronunciation** section (`levered → LEV-erd`), which `narrate` applies for the voice while captions and `s.cue()` keep each word as written.
 - Never invent facts or statistics beyond `brief.md`, and say the deck's numbers exactly (see "Numbers from the deck").
