@@ -368,3 +368,8 @@ def test_the_make_skill_turns_feedback_about_a_word_into_an_entry():
     fix = build.split("### A word the voice says wrong", 1)[1].split("\n## ", 1)[0]
     for must in ("`LV pronounce", "never", "`say`", "plan.md", "offer"):
         assert must in fix, must
+
+
+def test_a_table_row_reads_like_a_line():
+    plan = "## Pronunciation\n\n| Word | Say it |\n|---|---|\n| levered | → LEV-erd |\n| `WACC` | -> wack |\n"
+    assert pronounce.entries(plan) == [("levered", "LEV-erd"), ("WACC", "wack")]
