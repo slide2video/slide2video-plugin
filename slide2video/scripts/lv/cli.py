@@ -54,6 +54,10 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--clips", type=int, default=0)
     e.add_argument("--music", action="store_true")
     e.add_argument("--json", action="store_true", help="print the plan card's estimate (total and parts) as JSON")
+    pro = sub.add_parser("pronounce", help="which scenes a change to plan.md's Pronunciation list would record again "
+                                           "(reads only)")
+    pro.add_argument("work", type=Path)
+    pro.add_argument("entry", nargs="?", help="the entry to add or replace, as `word → respelling`")
     st = sub.add_parser("status", help="which chapters are done and what each needs next")
     st.add_argument("work", type=Path)
     chp = sub.add_parser("chapter", help="one chapter's slides and part of the brief (from plan.md's Slides: line), "
@@ -345,6 +349,10 @@ def dispatch(args) -> int:
         return 0
     if args.cmd == "status":
         print(status.report(args.work.resolve()))
+        return 0
+    if args.cmd == "pronounce":
+        from . import pronounce
+        print(pronounce.report(args.work.resolve(), args.entry))
         return 0
     from . import clips, music
     if args.cmd == "music":
