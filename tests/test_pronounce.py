@@ -281,3 +281,15 @@ def test_two_listed_words_in_one_written_word_are_one_group():
     assert r.spoken == "A LEV-erd/LEV-erd firm, re-LEV-erd."
     words = r.written_words(_timed(r.spoken))
     assert [w["w"] for w in words] == ["A", "levered/levered", "firm,", "re-levered."]
+
+
+def test_a_section_under_a_chapter_and_windows_line_ends_count_too():
+    plan = "## Chapter 1 — Debt\r\nSlides: 1\r\n\r\n### Pronunciation\r\n- levered → LEV-erd\r\n"
+    assert pronounce.entries(plan) == [("levered", "LEV-erd")]
+
+
+def test_a_dash_the_voice_skipped_at_the_end_still_maps():
+    r = pronounce.respell("A levered firm —", LIST)
+    words = r.written_words([{"w": "A", "s": 0, "e": .1}, {"w": "LEV-erd", "s": .2, "e": .5}, {"w": "firm", "s": .6, "e": .8}])
+    assert [w["w"] for w in words] == ["A", "levered", "firm", "—"]
+    assert words[1] == {"w": "levered", "s": 0.2, "e": 0.5} and words[3]["s"] == words[3]["e"] == 0.8
