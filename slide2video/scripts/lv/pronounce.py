@@ -16,7 +16,7 @@ from .voices import _norm
 _TITLE = re.compile(r"^pronunciations?\b", re.I)
 _ARROW = re.compile(r"\s*(?:→|->)\s*")
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
-_EDGES = "`*_\"“” \t"
+_EDGES = "`*_\"“”| \t"   # a table row (| word | → say |) reads like a line
 _NOTE = re.compile(r"\s*\([^()]*\)\s*$")   # "wack (rhymes with track)": the bracketed note isn't spoken
 
 
