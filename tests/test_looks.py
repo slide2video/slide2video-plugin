@@ -124,6 +124,21 @@ def test_unthemed_chapters_draw_the_same_pixels_as_2_5_3(browser_ok):
     assert not diff, f"unthemed frames differ from 2.5.3 at {diff}"
 
 
+def test_text_without_an_escaped_asterisk_draws_the_same_pixels_as_2_5_3(browser_ok):
+    """`\\*` (a literal asterisk) is new; every other backslash, `*` and `_` must draw exactly as before."""
+    texts = ["Plain words", "*accent* and _bold_ and *_both_*", "D* maximizes VL", "C:\\temp", "a\\_b_ c", "end\\",
+             "\\\\ two", "unclosed *accent", "x * y _ z", "*Evaporation* = *liquid → gas*"]
+    script = """(texts) => texts.map(s => {
+        const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 300; const g = cv.getContext('2d');
+        Engine.text(g, s, 960, 40, { size: 60, align: 'center', maxW: 700 });
+        const m = Engine.measure(g, s, { size: 60, maxW: 700 });
+        return [m.w, m.h, m.lines, cv.toDataURL('image/png')];
+    })"""
+    old, now = _in_page(script, texts, engine=ENGINE_2_5_3), _in_page(script, texts)
+    assert len(set(d[3] for d in now)) == len(texts)   # every text really draws something different
+    assert [t for t, a, b in zip(texts, old, now) if a != b] == []
+
+
 def test_unthemed_new_background_names_warn_and_draw_the_ocean(browser_ok):
     got = _in_page("""() => { const warns = []; const w = console.warn; console.warn = m => warns.push(m);
         const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; const g = cv.getContext('2d');
