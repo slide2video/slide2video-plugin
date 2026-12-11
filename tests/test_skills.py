@@ -409,9 +409,9 @@ def test_make_skill_loads_only_what_a_turn_needs():
     assert "In a Cowork cloud session" in skill and "LV keys load" not in skill
 
 
-def _text_rows(scene_js):
-    """Draw one frame with `scene_js` (a function of the context g) in Chromium; return each row of text as fillText
-    drew it: its words, font, baseline and size in px."""
+def _draws(scene_js):
+    """Draw one frame with `scene_js` (a function of the context g) in Chromium; return every fillText and strokeText
+    call (its text, kind, font, fill colour, x, baseline and measured width) and what `scene_js` returned."""
     from playwright.sync_api import sync_playwright
     engine = (PLUGIN / "engine/engine.js").read_text(encoding="utf-8")
     with sync_playwright() as p:
@@ -419,18 +419,30 @@ def _text_rows(scene_js):
         pg = b.new_page()
         pg.set_content('<canvas id="c" width="1920" height="1080"></canvas>')
         pg.add_script_tag(content=engine)
-        rows = pg.evaluate("""(js) => {
+        got = pg.evaluate("""(js) => {
             const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080;
-            const g = cv.getContext('2d'), out = [], fill = g.fillText.bind(g);
-            g.fillText = (s, x, y) => { out.push({ s, font: g.font, y }); fill(s, x, y); };
-            (new Function('g', 'Engine', js))(g, Engine);
-            const rows = new Map();
-            for (const d of out) { const r = rows.get(d.y) || { words: [], font: d.font, y: d.y }; r.words.push(d.s); rows.set(d.y, r); }
-            return [...rows.values()].map(r => ({ s: r.words.join(''), font: r.font, y: r.y,
-                size: Number(/(\\d+(?:\\.\\d+)?)px/.exec(r.font)[1]) }));
+            const g = cv.getContext('2d'), out = [];
+            for (const kind of ['fillText', 'strokeText']) {
+                const draw = g[kind].bind(g);
+                g[kind] = (s, x, y) => { out.push({ s, kind, font: g.font, x, y, w: g.measureText(s).width,
+                    fill: typeof g.fillStyle === 'string' ? g.fillStyle : null }); draw(s, x, y); };
+            }
+            const value = (new Function('g', 'Engine', js))(g, Engine);
+            return { out, value: value === undefined ? null : value };
         }""", scene_js)
         b.close()
-    return rows
+    return got["out"], got["value"]
+
+
+def _text_rows(scene_js):
+    """Draw one frame with `scene_js` (a function of the context g) in Chromium; return each row of text as fillText
+    drew it: its words, font, baseline and size in px."""
+    rows = {}
+    for d in _draws(scene_js)[0]:
+        if d["kind"] == "fillText":
+            rows.setdefault(d["y"], {"words": [], "font": d["font"], "y": d["y"]})["words"].append(d["s"])
+    return [{"s": "".join(r["words"]), "font": r["font"], "y": r["y"],
+             "size": float(re.search(r"(\d+(?:\.\d+)?)px", r["font"]).group(1))} for r in rows.values()]
 
 
 RECAP_TOP, RECAP_GAP = 250, 130   # recap's first card and the default step between cards (cards are gap - 24 tall)
@@ -500,3 +512,65 @@ def test_a_long_quiz_answer_never_runs_into_its_explanation(browser_ok):
 def test_short_recap_lines_keep_their_size_with_a_tight_gap(browser_ok):
     js = "Engine.recap(g, 9, { end: 9, dur: 10 }, ['Evaporation', 'Condensation'], [0, 0], { title: 'Recap', gap: 80 });"
     assert [r["size"] for r in _text_rows(js) if r["y"] > RECAP_TOP] == [44, 44]
+
+
+# ---------- \* in slide text: a literal asterisk ----------
+# The JS below is a raw Python string, so 'D\\*' is what an author types in scenes.js: the JS string D\*.
+
+def _fills(js):
+    return [(d["s"], d["fill"]) for d in _draws(js)[0] if d["kind"] == "fillText"]
+
+
+def test_an_escaped_asterisk_draws_a_literal_one(browser_ok):
+    js = r"Engine.text(g, 'D\\* maximizes *value*', 100, 100, { color: '#000000', accent: '#ff0000' });"
+    assert _fills(js) == [("D*", "#000000"), (" ", "#000000"), ("maximizes", "#000000"), (" ", "#000000"),
+                          ("value", "#ff0000")]
+
+
+def test_an_escaped_asterisk_inside_an_accent_run_keeps_the_accent(browser_ok):
+    js = r"Engine.text(g, '*D\\* rises* here', 100, 100, { color: '#000000', accent: '#ff0000' });"
+    assert _fills(js) == [("D*", "#ff0000"), (" ", "#ff0000"), ("rises", "#ff0000"), (" ", "#000000"),
+                          ("here", "#000000")]
+
+
+def test_measure_counts_an_escaped_asterisk_as_one_character(browser_ok):
+    draws, m = _draws(r"Engine.text(g, 'x\\*y', 0, 0, { size: 48 }); return Engine.measure(g, 'x\\*y', { size: 48 });")
+    assert [d["s"] for d in draws] == ["x*y"]
+    assert m["w"] == draws[0]["w"] and m["lines"] == 1
+
+
+def test_wrapping_keeps_an_escaped_asterisk_with_its_word(browser_ok):
+    js = r"""const s = 'aaaa \\*bbbb', o = { size: 48 }, w = Engine.measure(g, s, o).w;
+        Engine.text(g, s, 0, 0, { ...o, maxW: w - 1 });
+        return { w, fits: Engine.measure(g, s, { ...o, maxW: w }).lines, tight: Engine.measure(g, s, { ...o, maxW: w - 1 }).lines };"""
+    draws, m = _draws(js)
+    assert [r["s"] for r in _text_rows(js)] == ["aaaa", "*bbbb"]
+    assert m["fits"] == 1 and m["tight"] == 2
+    one_line = _draws(r"Engine.text(g, 'aaaa \\*bbbb', 0, 0, { size: 48 });")[0]
+    assert m["w"] == sum(d["w"] for d in one_line)   # "aaaa", " ", "*bbbb": the backslash takes no room
+
+
+def test_a_backslash_before_anything_else_is_drawn_as_before(browser_ok):
+    js = r"Engine.text(g, 'C:\\temp a\\-b end\\', 100, 100, { color: '#000000' });"
+    assert [s for s, _ in _fills(js)] == ["C:\\temp", " ", "a\\-b", " ", "end\\"]
+
+
+def test_an_escaped_underscore_draws_a_literal_one_and_bold_still_works(browser_ok):
+    draws = _draws(r"Engine.text(g, 'r\\_D and _bold_ x', 100, 100, { color: '#000000' });")[0]
+    texts = [(d["s"], d["font"].startswith(("bold", "700"))) for d in draws if d["kind"] == "fillText"]
+    assert texts == [("r_D", False), (" ", False), ("and", False), (" ", False), ("bold", True), (" ", False),
+                     ("x", False)]
+
+
+def test_an_intro_title_marquee_shows_an_escaped_asterisk(browser_ok):
+    js = r"""window.TIMING = { duration: 30, chapter: '', scenes: [{ id: 'x', start: 0, dur: 30, lead: 0, words: [] }] };
+        Engine.intro(g, 1.5, { dur: 12, end: 10, start: 0 }, { mood: 'kinetic', title: 'Why D\\* matters', name: 'Acme' });"""
+    marquee = {d["s"] for d in _draws(js)[0] if d["kind"] == "strokeText"}
+    assert any(s.startswith("WHY D* MATTERS") for s in marquee), marquee
+
+
+def test_guide_documents_the_escaped_asterisk():
+    guide = (PLUGIN / "skills/make/references/guide.md").read_text(encoding="utf-8")
+    line = next(l for l in guide.splitlines() if l.startswith("- `text(g, str"))
+    assert r"`\*`" in line and r"`'D\\*'`" in line and r"`\_`" in line
+    assert "look-alike" in guide and "U+2217" in guide
