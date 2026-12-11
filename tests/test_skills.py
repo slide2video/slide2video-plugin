@@ -407,3 +407,96 @@ def test_make_skill_loads_only_what_a_turn_needs():
     assert "`approve`, `feedback` and `continue` turns read `references/build-steps.md`" in rule
     assert "Site mode: the `start` and `answer` turns" in plan and "Cowork" not in plan + build
     assert "In a Cowork cloud session" in skill and "LV keys load" not in skill
+
+
+def _text_rows(scene_js):
+    """Draw one frame with `scene_js` (a function of the context g) in Chromium; return each row of text as fillText
+    drew it: its words, font, baseline and size in px."""
+    from playwright.sync_api import sync_playwright
+    engine = (PLUGIN / "engine/engine.js").read_text(encoding="utf-8")
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page()
+        pg.set_content('<canvas id="c" width="1920" height="1080"></canvas>')
+        pg.add_script_tag(content=engine)
+        rows = pg.evaluate("""(js) => {
+            const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080;
+            const g = cv.getContext('2d'), out = [], fill = g.fillText.bind(g);
+            g.fillText = (s, x, y) => { out.push({ s, font: g.font, y }); fill(s, x, y); };
+            (new Function('g', 'Engine', js))(g, Engine);
+            const rows = new Map();
+            for (const d of out) { const r = rows.get(d.y) || { words: [], font: d.font, y: d.y }; r.words.push(d.s); rows.set(d.y, r); }
+            return [...rows.values()].map(r => ({ s: r.words.join(''), font: r.font, y: r.y,
+                size: Number(/(\\d+(?:\\.\\d+)?)px/.exec(r.font)[1]) }));
+        }""", scene_js)
+        b.close()
+    return rows
+
+
+RECAP_TOP, RECAP_GAP = 250, 130   # recap's first card and the default step between cards (cards are gap - 24 tall)
+
+
+def _recap_rows(items):
+    js = f"Engine.recap(g, 9, {{ end: 9, dur: 10 }}, {json.dumps(items)}, {json.dumps([0] * len(items))}, {{ title: 'Recap' }});"
+    return [r for r in _text_rows(js) if r["y"] > RECAP_TOP]
+
+
+def _card_of(row):
+    return (row["y"] - RECAP_TOP) // RECAP_GAP
+
+
+def test_a_long_recap_line_stays_inside_its_card(browser_ok):
+    long = "Bankruptcy itself just shifts ownership; in reality it has *direct and indirect costs* for every firm"
+    rows = _recap_rows([long, "Financial distress costs reduce firm value", "D* maximizes VL"])
+    for r in rows:
+        top = RECAP_TOP + _card_of(r) * RECAP_GAP
+        assert r["y"] - 0.82 * r["size"] >= top + 8, r                    # the glyphs' top clears the card's top
+        assert r["y"] + 0.22 * r["size"] <= top + RECAP_GAP - 24 - 8, r   # and their descenders its bottom
+
+
+def test_recap_lines_shrink_together_to_stay_on_one_line(browser_ok):
+    # one line at 40 px or so, two at 44: every item gets the same smaller size and one row each
+    almost = "Trade-off theory: VL = VU + PV(tax shield) - PV(distress costs), and D∗ maximizes VL"
+    rows = _recap_rows([almost, "Financial distress costs reduce firm value"])
+    assert len(rows) == 2, rows
+    assert rows[0]["size"] == rows[1]["size"] < 44, rows
+
+
+def test_short_recap_lines_keep_their_size(browser_ok):
+    rows = _recap_rows(["Evaporation: liquid to gas", "Condensation: gas to droplets"])
+    assert [r["size"] for r in rows] == [44, 44], rows
+
+
+def test_a_quiz_answer_names_its_choice(browser_ok):
+    js = "Engine.quizA(g, 5, { end: 1, dur: 6 }, { choice: 'B', answer: 'Condensation', why: 'Cold air.' });"
+    assert any(r["s"].startswith("B.") and "Condensation" in r["s"] for r in _text_rows(js))
+
+
+def test_a_quiz_answer_without_a_choice_shows_only_the_answer(browser_ok):
+    js = "Engine.quizA(g, 5, { end: 1, dur: 6 }, { answer: 'Condensation', why: 'Cold air.' });"
+    assert any(r["s"] == "Condensation" for r in _text_rows(js))
+
+
+def test_guides_and_reference_pass_the_answers_choice():
+    guide = (PLUGIN / "skills/make/references/guide.md").read_text(encoding="utf-8")
+    assert "quizA(g, t, s, {answer, why, choice})" in guide
+    school = (PLUGIN / "styles/school/guide.md").read_text(encoding="utf-8")
+    assert "`choice`" in school
+    scenes = (PLUGIN / "skills/make/references/sample/scenes.js").read_text(encoding="utf-8")
+    a1 = next(line for line in scenes.splitlines() if line.startswith("scene('a1'"))
+    assert "choice: 'A'" in a1
+
+
+def test_a_long_quiz_answer_never_runs_into_its_explanation(browser_ok):
+    js = ("Engine.quizA(g, 5, { end: 1, dur: 6 }, { choice: 'B', answer: 'The value of the levered firm rises at first, "
+          "then falls', why: 'The *tax shield* adds value until distress costs bite.' });")
+    rows = _text_rows(js)
+    answer = [r for r in rows if r["font"].startswith("800")]
+    why = [r for r in rows if r["font"].startswith("500")]
+    assert answer and why
+    assert max(r["y"] + 0.22 * r["size"] for r in answer) <= min(r["y"] - 0.82 * r["size"] for r in why), rows
+
+
+def test_short_recap_lines_keep_their_size_with_a_tight_gap(browser_ok):
+    js = "Engine.recap(g, 9, { end: 9, dur: 10 }, ['Evaporation', 'Condensation'], [0, 0], { title: 'Recap', gap: 80 });"
+    assert [r["size"] for r in _text_rows(js) if r["y"] > RECAP_TOP] == [44, 44]

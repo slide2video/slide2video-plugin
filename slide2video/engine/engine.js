@@ -1311,19 +1311,31 @@
   }
   // Quiz answer: big check + answer + explanation.
   function quizA(ctx, t, s, o = {}) {
-    o = { answer: '', why: '', ...o };
+    o = { answer: '', why: '', choice: '', ...o };
     paint(ctx, LOOK.dark, t + 100);
     const k = pop(t, 0.05, 0.6);
     circle(ctx, 260, 470, 120 * k, C.leaf); check(ctx, 262, 470, 130, P(t, 0.3, 0.5), '#fff');
-    text(ctx, o.answer, 460, 360, { size: 96, weight: 800, color: C.sun, alpha: P(t, 0.2, 0.5), maxW: 1340 });
-    text(ctx, o.why, 460, 500, { size: 50, weight: 500, color: '#fff', alpha: P(t, 0.8, 0.6), maxW: 1300, accent: C.glow });
+    // `choice` is the question's letter (or number), shown before the answer as quizQ labels it
+    // a long answer shrinks (to 64 px) to stay on one line; still longer, the explanation moves down below it
+    const answer = o.choice ? `${o.choice}.  ${o.answer}` : o.answer, a = { weight: 800, maxW: 1340 };
+    let size = 96; while (size > 64 && measure(ctx, answer, { ...a, size }).lines > 1) size -= 4;
+    const m = measure(ctx, answer, { ...a, size });
+    text(ctx, answer, 460, 360, { ...a, size, color: C.sun, alpha: P(t, 0.2, 0.5) });
+    text(ctx, o.why, 460, m.lines > 1 ? 360 + m.h + 24 : 500, { size: 50, weight: 500, color: '#fff', alpha: P(t, 0.8, 0.6), maxW: 1300, accent: C.glow });
   }
   // Recap checklist on paper.
   function recap(ctx, t, s, items, times, o = {}) {
     paint(ctx, LOOK.light, t);
     heading(ctx, o.title || 'Recap', t, { kicker: o.kicker || 'In 30 seconds' });
-    const gap = o.gap || 130, ch = gap - 24, size = o.size || 44;
-    items.forEach((it, i) => { const k = P(t, times[i] ?? 0, 0.5); const y = 250 + i * gap; card(ctx, 120, y, 1680, ch, { fill: '#fff', alpha: k, r: 22 }); check(ctx, 190, y + ch / 2, 60, P(t, (times[i] ?? 0) + 0.2, 0.5)); const m = measure(ctx, it, { size, maxW: 1480, weight: 600 }).h; text(ctx, it, 260, y + (ch - m) / 2 - 2, { size, weight: 600, color: C.ink, maxW: 1480, alpha: k, accent: C.main }); });
+    const gap = o.gap || 130, ch = gap - 24, fit = (it, size) => measure(ctx, it, { size, maxW: 1480, weight: 600 });
+    // the items shrink together (to 34 px) until each is one line; one still longer is sized to sit inside its card
+    let size = o.size || 44;
+    if (!o.size) while (size > 34 && items.some(it => fit(it, size).lines > 1)) size -= 2;
+    items.forEach((it, i) => {
+      const k = P(t, times[i] ?? 0, 0.5); const y = 250 + i * gap; card(ctx, 120, y, 1680, ch, { fill: '#fff', alpha: k, r: 22 }); check(ctx, 190, y + ch / 2, 60, P(t, (times[i] ?? 0) + 0.2, 0.5));
+      let sz = size; while (sz > 20 && fit(it, sz).lines > 1 && fit(it, sz).h > ch - 16) sz -= 2;
+      const m = fit(it, sz).h; text(ctx, it, 260, y + (ch - m) / 2 - 2, { size: sz, weight: 600, color: C.ink, maxW: 1480, alpha: k, accent: C.main });
+    });
     if (o.next) text(ctx, o.next, W / 2, o.nextY || 840, { size: 40, weight: 700, color: C.note, align: 'center', alpha: P(t, o.nextAt ?? s.end - 3, 0.6) });
   }
 
