@@ -25,7 +25,11 @@ release changes anything the website or the worker relies on (the job contract, 
 what the website shows about computers), set `plugin` to the new version, copy `site-contract/` to the website repo's
 (`slide2video/slide2video-site`) `contract/`, and deploy the website. A breaking change to the contract is a **major** bump (and bumps the schemas'
 `const`). Releases that change none of these need no website deploy: a computer newer than the website, within its major,
-is fine. Publish the plugin release first (merge and push this repo), then deploy the website; never the reverse: a
+is fine. When the website takes such a release into its hosted image anyway (its deploy wants the image's plugin
+to be `<contract plugin>-pro.<n>`), set `plugin` here first all the same, with the value `tests/test_contract.py` pins,
+then copy: this file and the website's copy never differ. `tests/test_packaging.py` checks only that `plugin` has the
+plugin's major and is not newer than it, so it can't see a website copy that moved on without this one (2.9.1 and
+2.10.0 did). Publish the plugin release first (merge and push this repo), then deploy the website; never the reverse: a
 website deployed first with a new major refuses every computer until the plugin ships.
 
 The plugin talks to slide2video.com only (contract 2; there is no `--site` option). A change slide2video.com must understand
@@ -98,7 +102,7 @@ The rename to slide2video left these unchanged on purpose, because the website,
 the worker, saved projects and existing video projects depend on them: the Python
 package `lv`; env vars `LV_*` and `LESSON_VIDEOS_*`; headers `X-LV-Plugin` and
 `X-LV-Contract`; the contents and schemas of `slide2video/site-contract/`
-(`{"plugin": "2.5.3"}`, the version the website is built for); the Keychain entry; and
+(`{"plugin": "<version>"}`, the version the website is built for); the Keychain entry; and
 the `lesson-videos/` folder inside a website video project folder (worker `_inside`,
 `_publish`, `timing_for`, `deck.json` paths). Do not rename them.
 

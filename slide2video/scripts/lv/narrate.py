@@ -1,4 +1,5 @@
-"""Narration: one ElevenLabs take per scene (cached by text), word timings, the narration track."""
+"""Narration: one take per scene (cached by the text spoken), word timings, the narration track. The text spoken is the
+scene's `say` with the lesson's pronunciation list applied (`pronounce`); timings are of the words as written."""
 from __future__ import annotations
 
 import base64
@@ -9,7 +10,7 @@ import os
 import time
 from pathlib import Path
 
-from . import config, keys, net, paths, tools, voices
+from . import config, keys, net, paths, pronounce, tools, voices
 from .util import NotFinished, UserError, read_json, read_text, run, write_json, write_text
 
 
@@ -116,12 +117,13 @@ def narrate(ch: Path, speak_fn=None, workers: int = config.NARRATION_WORKERS, ca
     p = paths.chapter(ch)
     spec = read_json(p.code / "script.json")
     check_slides(spec, ch)
+    listed = pronounce.for_lesson(p.code.parent, lambda m: print(f"note: {m}", flush=True))  # a broken line is skipped
     if speak_fn is not None:  # a single, caller-supplied voice (tests, tools)
-        return _narrate(p, spec, "elevenlabs", speak_fn, workers, cached_only, deadline)
+        return _narrate(p, spec, "elevenlabs", speak_fn, workers, cached_only, deadline, listed)
     order = voices.chain(spec)
     for k, provider in enumerate(order):
         try:
-            return _narrate(p, spec, provider, None, workers, cached_only, deadline)
+            return _narrate(p, spec, provider, None, workers, cached_only, deadline, listed)
         except (NeedsNewTakes, NotFinished):
             raise
         except (voices.VoiceUnavailable, UserError) as e:
@@ -162,11 +164,11 @@ def _out_of_time(deadline: float | None, took: list[float]) -> bool:
 
 
 def _narrate(p: paths.ChapterPaths, spec: dict, provider: str, speak_fn, workers: int, cached_only: bool = False,
-             deadline: float | None = None) -> dict:
+             deadline: float | None = None, listed: list[tuple[str, str]] = ()) -> dict:
     voice = voices.voice_for(provider, spec)
     vd = p.voice
     vd.mkdir(parents=True, exist_ok=True)
-    files, jobs, silent = {}, [], {}
+    files, jobs, silent, spelled = {}, [], {}, {}
     for sc in spec["scenes"]:
         say = sc.get("say", "").strip()
         if not say:
@@ -174,11 +176,13 @@ def _narrate(p: paths.ChapterPaths, spec: dict, provider: str, speak_fn, workers
         if provider == "none":
             silent[sc["id"]] = say
             continue
-        key = cache_key(voice, say) if provider == "elevenlabs" else voices.cache_key(provider, voice, say)
+        r = spelled[sc["id"]] = pronounce.respell(say, listed)
+        spoken = r.spoken  # the take is of the text the voice says, so a changed respelling records the scene again
+        key = cache_key(voice, spoken) if provider == "elevenlabs" else voices.cache_key(provider, voice, spoken)
         f = vd / f"{sc['id']}-{key}.mp3"
         files[sc["id"]] = f
         if not f.exists():
-            jobs.append((say, f))
+            jobs.append((spoken, f))
     if jobs and cached_only:
         need = [f.name.rsplit("-", 1)[0] for _, f in jobs]
         raise NeedsNewTakes(f"{p.name}: {len(jobs)} scene(s) have no recorded take with {voices.LABELS[provider]}: "
@@ -221,7 +225,7 @@ def _narrate(p: paths.ChapterPaths, spec: dict, provider: str, speak_fn, workers
         (p.build / "timing.js").unlink(missing_ok=True)  # an older narration's timing no longer matches the script
         raise NotFinished(f"Narration isn't finished: {done} of {len(jobs)} new scenes recorded so far, {len(queue)} "
                           "left. Run the same narrate command again to record the rest (recorded scenes are kept).")
-    takes = {sid: (tools.duration(f), _words(f), f.name) for sid, f in files.items()}
+    takes = {sid: (tools.duration(f), spelled[sid].written_words(_words(f)), f.name) for sid, f in files.items()}
     for sid, say in silent.items():
         dur = voices.reading_time(say)
         takes[sid] = (dur, voices.estimate_words(say, dur), None)
